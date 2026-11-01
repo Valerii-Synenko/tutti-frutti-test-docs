@@ -24,6 +24,7 @@ qase_cases:
   - TF-20
   - TF-21
   - TF-22
+  - TF-63
 code_commit: 4e3851b
 code_paths:
   - services/users-service/app/main.py
@@ -63,20 +64,19 @@ related:
 
 ### Session termination
 
-- **AC-6:** Logout revokes the user's refresh token on the server. A revoked refresh token can no longer be exchanged for a new access token.
+- **AC-6:** Logout revokes the user's refresh token on the server. A revoked refresh token can no longer be exchanged for a new access token. A user can't revoke another user's refresh token.
 - **AC-7:** After logout, opening a page that requires authentication (e.g. `/cabinet`) redirects the user to the Login page (`/login`).
 - **AC-8:** The logout endpoint requires a valid access token. A request without one is rejected with `401`.
 
-## Open questions
+## Decisions
 
-- **AC-6:** Only the refresh token is revoked. The access token stays valid until it expires (15 min by default) and is not tracked server-side (`services/users-service/app/main.py:197`). If the access token has leaked, it can still be used for up to 15 minutes after logout. Is that acceptable?
-- **AC-6:** The refresh token in the request body is optional, and an invalid or malformed one is silently ignored with `204` (`services/users-service/app/main.py:202`). Should the API reject a malformed refresh token instead?
-- **AC-6:** The API does not check that the refresh token belongs to the user whose access token authenticates the call (`services/users-service/app/main.py:200`). User A can revoke user B's refresh token. Is this intended?
-- **AC-6:** Logging out on one device does not end sessions on other devices (no "log out everywhere"). Is that in scope?
-- **AC-2 / AC-6:** The UI fires the logout request without waiting for it and ignores errors (`ui/src/hooks/useAuth.tsx:86`). If the request fails (network error, expired access token), the user is logged out locally but the refresh token stays valid. Is this acceptable?
-- **AC-8:** If the access token has already expired, the logout call returns `401`, so the refresh token is never revoked, although the UI still logs the user out locally.
-- **AC-7:** `/cabinet` redirects to `/login` (`ui/src/pages/CabinetPage.tsx:76`), but `/orders` has no such redirect: the page calls `GET /orders`, ignores the `401` and shows `empty-orders-message` "No orders yet." (`ui/src/pages/OrdersPage.tsx:13`). What should a logged-out user see on `/orders`?
-- **AC-4:** The cart is cleared only by the `Log out` button (`ui/src/components/Navbar.tsx:14`). Should it also be cleared when the session ends in another way (e.g. tokens expire)?
-- **AC-6:** Logout invalidates the session only through the client: an attacker who has the access token can still call `GET /auth/me` and other endpoints after logout. TC "Accept access token after logout until it expires" documents this; should it become a negative case instead?
-- Is a confirmation dialog expected before logout? None exists today.
-- Is any message (e.g. "You have been logged out") expected after logout? None is shown today.
+- **AC-6:** Only the refresh token is revoked. The access token stays valid until it expires (15 min by default) and is not tracked server-side (`services/users-service/app/main.py:197`); this short window is accepted.
+- **AC-6:** The refresh token in the logout request is optional, and a missing, empty or malformed one is ignored with `204` (`services/users-service/app/main.py:202`). Logout never fails for the user; there is just nothing to revoke.
+- **AC-6:** Logout must not revoke another user's refresh token. Today the API doesn't check that the token belongs to the caller (`services/users-service/app/main.py:200`), so the case for it is expected to fail.
+- **AC-6:** Logging out on one device doesn't end sessions on other devices; "log out everywhere" is out of scope.
+- **AC-2 / AC-6:** The UI logs the user out locally right away and doesn't wait for the logout request (`ui/src/hooks/useAuth.tsx:86`). If that request fails (network error, expired access token, which gets `401` per AC-8), the refresh token stays valid until it expires; this is accepted.
+- **AC-7:** Every page that requires login redirects a logged-out user to the Login page, including My Orders. Today `/orders` shows "No orders yet." instead (`ui/src/pages/OrdersPage.tsx:13`), so the case for it is expected to fail.
+- **AC-4:** The cart is cleared only by the `Log out` button (`ui/src/components/Navbar.tsx:14`); other ways a session ends (e.g. expired tokens) are out of scope.
+- No confirmation dialog before logout and no message after it.
+
+## Open questions

@@ -3,14 +3,12 @@ id: US-1
 status: analyzed
 qase_suite: User & Auth.Registration
 qase_cases:
-  - TF-40
   - TF-41
   - TF-42
   - TF-43
   - TF-44
   - TF-45
   - TF-46
-  - TF-47
   - TF-48
   - TF-49
   - TF-50
@@ -21,6 +19,11 @@ qase_cases:
   - TF-55
   - TF-56
   - TF-57
+  - TF-58
+  - TF-59
+  - TF-60
+  - TF-61
+  - TF-62
 code_commit: 4e3851b
 code_paths:
   - services/users-service/app/main.py
@@ -51,37 +54,38 @@ related:
 
 ### Full Name and Email validation
 
-- **AC-3:** The `Full Name` field cannot be empty.
-- **AC-4:** The `Email` field accepts only a valid email format (e.g. `name@domain.com`). If the format is invalid (e.g. missing `@` or domain), the error _"Please enter a valid email address"_ is shown under the field.
-- **AC-5:** The email address must be unique. If a user submits an email that is already registered, the error _"An account with this email already exists"_ is shown after submission.
+- **AC-3:** The `Full Name` field cannot be empty or consist only of spaces, and is at most 255 characters long.
+- **AC-4:** The `Email` field accepts only a valid email format (e.g. `name@domain.com`). If the format is invalid (e.g. missing `@` or domain), the browser's native validation message is shown and the form is not sent.
+- **AC-5:** The email address must be unique, regardless of letter case. If a user submits an email that is already registered, the error _"An account with this email already exists"_ is shown after submission.
 
 ### Password requirements
 
 - **AC-6:** The password must meet all of the following:
-    - at least 8 characters long;
+    - from 8 to 128 characters long;
     - at least one uppercase letter (A–Z);
     - at least one lowercase letter (a–z);
     - at least one digit (0–9);
     - at least one special character (e.g. `@`, `#`, `$`, `%`).
-- **AC-7:** If any rule from AC-6 is not met while the user is typing, the dynamic hint/error _"Password does not meet complexity requirements"_ is shown.
+- **AC-7:** If any rule from AC-6 is not met while the user is typing, the dynamic hint/error _"Password does not meet complexity requirements"_ is shown under the `Password` field. It disappears once all rules are met.
 - **AC-8:** Characters in the `Password` field are masked by default.
 
 ### Successful registration
 
-- **AC-9:** When the user clicks the active `Create account` button with valid data, the user account is created in the database.
+- **AC-9:** When the user clicks the `Create account` button with valid data, the user account is created in the database.
 - **AC-10:** The user is logged in automatically and redirected to the Market page (`/`).
-- **AC-11:** An authorisation (session) token containing the new user's default role (buyer) is generated in the background.
+- **AC-11:** An authorisation (session) token containing the new user's default role (regular user: `is_admin` and `is_seller` are `false`) is generated in the background.
+
+## Decisions
+
+- **AC-4:** The email format is checked by the browser's native validation (`type="email"`), with the browser's own message; the same goes for the mandatory fields (`required`) and the minimum password length (`minLength`) in the form (`ui/src/pages/RegisterPage.tsx`). Native browser checks get no test cases; the API rules behind them are tested at the API level.
+- **AC-5:** The story's message _"An account with this email already exists"_ is the correct one. The API returns _"Email already registered"_ (`services/users-service/app/main.py:88`), so the cases for it are expected to fail.
+- **AC-5:** Uniqueness ignores letter case (`User@x.com` = `user@x.com`). Today the email is compared as typed (`services/users-service/app/main.py:86`), so the case for it is expected to fail. Surrounding spaces are trimmed by the browser natively.
+- **AC-6:** All complexity rules stand. Only the length is enforced today (8–128, `services/users-service/app/schemas.py:8`), so the complexity case is expected to fail. The 128-character maximum is now part of AC-6.
+- **AC-7:** The hint appears under the `Password` field while the user types and disappears once all rules are met. It isn't implemented yet, so the case for it is expected to fail.
+- **AC-3:** A name made only of spaces is invalid, and the maximum length is 255 characters (`services/users-service/app/schemas.py:9`). Today a whitespace-only name is accepted, so the case for it is expected to fail.
+- **AC-9:** The `Create account` button is disabled only while the request is in progress; "active" in the story means just that.
+- **AC-8:** The form has a single `Password` field; no "Confirm password" field is expected.
+- **AC-11:** The default role is "regular user": the access token carries `is_admin` and `is_seller`, both `false` for a new user (`services/users-service/app/security.py:33`).
+- **AC-10 / AC-11:** `POST /auth/register` returns no tokens; the UI logs in with a second call right after it (`ui/src/hooks/useAuth.tsx:76`). If that call fails, the account exists and the user sees the error on the form and can log in later; this is accepted.
 
 ## Open questions
-
-- **AC-4:** The UI relies on native browser validation (`type="email"`), so the browser shows its own tooltip instead of _"Please enter a valid email address"_ under the field (`ui/src/pages/RegisterPage.tsx`). Which behaviour is expected?
-- **AC-5:** The API returns `409` with _"Email already registered"_, not _"An account with this email already exists"_ (`services/users-service/app/main.py:88`). Which text is correct?
-- **AC-5:** Is the uniqueness check case-insensitive (`User@x.com` vs `user@x.com`)? Are leading/trailing spaces trimmed?
-- **AC-6:** Only the length is enforced (8–128, `services/users-service/app/schemas.py:8`; UI `minLength={8}`). The uppercase, lowercase, digit and special-character rules are not implemented.
-- **AC-6:** The story has no maximum password length. The code limits it to 128 characters.
-- **AC-7:** There is no dynamic hint in the UI. When exactly should it appear (while typing, on blur, on submit), and where?
-- **AC-3:** Is a name made only of spaces valid? The code currently accepts it. The maximum length (255 in the code) is not in the story.
-- **AC-9:** "Active `Create account` button" implies the button can be inactive. When should it be disabled? Today it is disabled only while the request is in progress.
-- **AC-8:** "Password fields" was plural in the original text, but the form has a single password field. Is a "Confirm password" field expected?
-- **AC-11:** There is no "buyer" role in the code. The access token carries `is_admin` and `is_seller` flags, both `false` for a new user (`services/users-service/app/security.py:33`). Should the story describe these claims instead?
-- **AC-10 / AC-11:** `POST /auth/register` returns no tokens; the UI logs in with a second call right after it (`ui/src/hooks/useAuth.tsx:76`). If that second call fails, the account exists but the user is not logged in and sees an error on the registration form. Is that acceptable, or should registration return the tokens itself?
