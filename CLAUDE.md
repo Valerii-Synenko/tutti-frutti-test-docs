@@ -29,7 +29,7 @@ as a "guinea pig" project for practising API and UI test automation.
 
 ### Roles
 
-- **Buyer**: the default role for every new account.
+- **Regular user**: the default role for every new account (`is_admin` and `is_seller` both `false`).
 - **Seller** (`is_seller`): enabled in the cabinet with the **Become a seller** button. Unlocks
   **My listings** and **Sales calculator**.
 - **Admin** (`is_admin`, seeded account `admin@admin.com` / `admin`): has the **Moderation queue**.
@@ -108,6 +108,8 @@ related: ["[[Registered user login]]"]
 ## Acceptance Criteria
 - **AC-1:** ...
 
+## Decisions
+
 ## Open questions
 ```
 
@@ -127,6 +129,9 @@ related: ["[[Registered user login]]"]
 - **Don't rewrite requirements.** The story text belongs to its author. Unclear points,
   contradictions and mismatches with the code go under `## Open questions` (with a file and line
   reference); the text changes only when the user accepts a suggested improvement.
+- **Answered questions go to `## Decisions`.** When the user answers an open question (or lets you
+  decide), move it there as a statement of the decision with its file and line reference, and
+  update the AC text if the decision changes the requirement. Cases refer to it as "see Decisions".
 - **Workflows are skills** in `.claude/skills/`; follow the matching one:
 
 | Skill | When |

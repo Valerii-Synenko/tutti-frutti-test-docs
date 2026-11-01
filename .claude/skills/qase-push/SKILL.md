@@ -19,6 +19,10 @@ see README).
 - An approved draft whose title already exists in Qase (in `qase_cases` or the suite) updates
   that case (fields, steps, suite). If the user may have edited it in Qase, warn and offer
   `--no-update`, which only creates the missing cases.
+- A draft with `- **Key:** TF-23` updates that case by its key, even if the title changed. A
+  draft with a Key ticked `Not relevant`, or a deletion proposal (Key, no steps) with either box
+  ticked, **deletes that case from Qase**; name those keys to the
+  user before pushing.
 - Optional sanity check: `python3 scripts/qase_sync.py "<story path>" --dry-run`.
 
 ## 2. Push
@@ -37,7 +41,7 @@ to `qase_cases` (block list), removes approved and not relevant drafts from the 
 no drafts are left removes `## Test cases` and sets `status: analyzed`.
 
 Field mapping: Severity, Priority, Type, Behavior → Qase fields of the same name (option IDs looked
-up via `GET /system_field`); Level → layer (`API` → api, `UI`/`both` → e2e); Description →
+up via `GET /system_field`); Level → layer (`API` → api, `UI` → e2e); Description →
 description; Preconditions → preconditions; each step → a Qase step with its own Data and Expected
 result; story ID, AC and Level → tags (`US-3`, `AC-6`, `api`).
 

@@ -24,12 +24,19 @@ The story text itself stays unchanged.
 
 ## 3. Design
 
+- **Native browser checks get no cases:** what the browser validates on its own (`required`,
+  `type="email"`, `minLength`, its tooltips) is accepted as is and not tested. Test the API rules
+  behind those fields at the API level instead.
+
 - **Techniques:** equivalence partitioning, boundary values (e.g. password length 7/8/9),
   decision tables for combinations of rules, state transitions for listing and order statuses.
   Cover positive and negative scenarios.
 - **Traceability:** every case references the AC(s) it verifies; every AC has at least one case.
-- **Level:** `API` (via the gateway, `http://localhost:8080`), `UI` (Playwright) or `both`. Check
-  JWT contents (roles, claims) at the API level.
+- **Level:** `API` (via the gateway, `http://localhost:8080`) or `UI` (Playwright), never both in
+  one case. An API case makes no UI checks. A UI case doesn't call the API, check response
+  statuses or decode tokens; it checks only what the browser shows or holds (pages, texts, form
+  state, `localStorage`, the requests the UI sends). When a flow needs both, write two cases.
+  Check JWT contents (roles, claims) at the API level.
 - **Test pyramid:** most cases at the API level (business rules, validation, status codes, error
   messages, permissions, data combinations), fewer at the UI level. Don't repeat at the UI what
   an API case already proves; a UI case checks what only the browser shows: page flow and
@@ -37,12 +44,14 @@ The story text itself stays unchanged.
   guideline, not a quota: write an important UI case (key user journey, security-relevant screen
   state, UI-only rule). Unit tests are out of scope.
 - **Requirement vs code:** the expected result follows the story. Where the code does something
-  else today, say "Expected to fail today: ..." and point to the open question. Where the story is
-  silent and only current behaviour can be checked, say "current behaviour; see Open questions".
+  else today, say "Expected to fail today: ..." and point to the open question or decision ("see
+  Open questions" / "see Decisions"). Where the story is silent and only current behaviour can be
+  checked, say "current behaviour; see Open questions".
+  These notes go into the Description, never into Expected.
 
 ## 4. Write
 
-Put the cases in a `## Test cases` section before `## Open questions`, in exactly this format
+Put the cases in a `## Test cases` section before `## Decisions` (or `## Open questions` if there is none), in exactly this format
 (`scripts/qase_sync.py` parses it):
 
 ```markdown
@@ -51,7 +60,7 @@ Put the cases in a `## Test cases` section before `## Open questions`, in exactl
 - [ ] Not relevant
 - **Description:** Checks that <condition> leads to <expected behaviour>.
 - **AC:** AC-2
-- **Level:** API | UI | both
+- **Level:** API | UI
 - **Severity:** blocker | critical | major | normal | minor
 - **Priority:** high | medium | low
 - **Type:** functional | smoke | regression | security | usability | performance | acceptance | compatibility | integration | exploratory | other
@@ -86,8 +95,15 @@ Rules:
 - **Checkboxes:** every draft starts with both unticked, right under the title. They are the
   user's decision; never tick them. If you rewrite a draft the user already approved, untick
   `Approved`.
+- **Key** (only for a rewrite of a case already in Qase): `- **Key:** TF-23` right under the
+  checkboxes. The push then updates that case even if the title changed, so its key (and
+  `@qase.id`) stays. To propose deleting a case from Qase, write a draft with its title, the
+  checkboxes, `Key` and a Description starting "Proposed for deletion:" with the reason, and no
+  other fields; ticking either box confirms the deletion, removing the draft keeps the case.
 - **Description:** one or two plain sentences for a human: what the case checks and why it
   matters; no steps or IDs (story, AC and level go to tags).
+- **Preconditions:** one sentence on the same line; two or more as a numbered list on the
+  following lines (`  1. ...`, `  2. ...`).
 - **Severity** = impact of a failure. **Priority** = how soon it must run (high = smoke-level core
   flow, low = edge cases). **Behavior:** `positive` valid flow, `negative` invalid input or an
   unauthorised/unexpected action, `destructive` attempts to break the system.
@@ -95,10 +111,32 @@ Rules:
   "Register via the API with an invalid email" — not single clicks ("open / type / click" is one
   step). A step title is a short imperative phrase with no concrete values.
 - **Data** (optional, per step): every concrete value the step uses — endpoint, fields, inputs,
-  browser. One `key: value` per line; alternative values as a bullet list with a heading line
-  ("Emails:", "Passwords:"). Never put the values in the step title.
+  browser. One `key: value` per line. Never put the values in the step title.
+- **Parameterized cases** (the same steps run with several data sets): a Markdown table in Data,
+  one row per data set, one column per input. Column headers are the input names in capitals and
+  backticks (`` `EMAIL` ``). Each row is complete: every input the step takes, not only the one
+  that varies (`(empty)` for an empty field, `not sent` for a field missing from the request).
+  Cell values are plain text; use backticks only for placeholders (`` `jane-<timestamp>@example.com` ``),
+  expressions (`` `"a" * 256` ``) or values with meaningful spaces. Values shared by all rows
+  (endpoint, headers) go on lines above the table.
+  Every row must have the same Expected block. When rows differ only in one expected value (the
+  field that fails, the error message), add a column for it and refer to it as `<COLUMN>` in
+  Expected. When they differ in more (e.g. accepted vs refused), split them into separate cases.
+
+  ```markdown
+     Data:
+     `POST /auth/register`
+     | `FULL_NAME` | `EMAIL` | `PASSWORD` | `MISSING FIELD` |
+     | --- | --- | --- | --- |
+     | not sent | `jane-<timestamp>@example.com` | Password1! | full_name |
+     | Jane Tester | not sent | Password1! | email |
+     Expected:
+     1. The response status is `422`.
+     2. `detail` has an item with `loc` `["body", "<MISSING FIELD>"]` and `msg` "Field required".
+  ```
 - **Expected** (per step, at least one step has it): what is checked right after that step, as a
-  numbered list, one check per item, even for a single check. Phrase it from the user's side ("The
+  numbered list, one check per item, even for a single check, and at most 3 checks per step
+  (keep the most meaningful ones; split the case if more are really needed). Phrase it from the user's side ("The
   user is redirected to the Market page", "The response status is `201`") with concrete values
   (exact message, status, field value), never "an error is displayed". No separate "Check that..."
   steps: checks go into the Expected block of the step they follow.

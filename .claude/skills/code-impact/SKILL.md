@@ -44,14 +44,14 @@ Then sort the findings:
   on. Name the affected cases by key (`TF-48`) and say what their expected result should become.
 - **New behaviour without coverage:** a new rule, endpoint or UI state in the story's area with no
   AC or case.
-- **Moved line references:** `file:line` in Open questions that now point elsewhere. Find the new
+- **Moved line references:** `file:line` in Open questions or Decisions that now point elsewhere. Find the new
   line.
 - **Irrelevant:** changes in a shared file (e.g. `services/gateway/app/main.py`) that don't touch
   the story's endpoints or screens. Say "not relevant" in one line.
 
 ## 3. Apply what's safe, propose the rest
 
-- You may update `file:line` references in `## Open questions` to their new lines.
+- You may update `file:line` references in `## Open questions` and `## Decisions` to their new lines.
 - Everything else is a proposal in the reply: AC wording (the author decides, see `review-story`),
   open questions to close, cases to update in Qase (the user edits them there, or asks you to;
   then run `sync-cases`), new cases (draft them with `generate-cases`).

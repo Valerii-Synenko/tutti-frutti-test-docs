@@ -15,7 +15,10 @@ From then on Qase is the source of truth for those cases.
 
 Cases already in Qase (their IDs are in `qase_cases`, or a case with the same
 title is in the target suite) are updated instead of duplicated: fields, steps
-and suite. Pass --no-update to only create the missing ones.
+and suite. Pass --no-update to only create the missing ones. A draft with
+`- **Key:** TF-23` updates that case even if its title changed; marked
+Not relevant, such a draft deletes the case from Qase. A deletion proposal
+(a draft with a Key and no steps) deletes the case whichever box is ticked.
 
 Usage:
     python3 scripts/qase_sync.py --approved          # every story with approved / not relevant drafts
@@ -132,9 +135,22 @@ def parse_cases(body: str) -> list[dict]:
     return cases
 
 
+def draft_key(case: dict, project: str) -> int | None:
+    """Case number from the draft's `- **Key:** TF-23` line, if it has one."""
+    m = re.fullmatch(rf"(?:{re.escape(project)}-)?(\d+)", case.get("key", "").strip())
+    return int(m.group(1)) if m else None
+
+
+def is_deletion(case: dict) -> bool:
+    """A deletion proposal: a Key and no steps. Either checkbox confirms the deletion."""
+    return bool(case.get("key")) and not case["steps"]
+
+
 def decision(case: dict) -> str:
     if case["approved"] and case["rejected"]:
         return "conflict"
+    if is_deletion(case) and case["approved"]:
+        return "rejected"
     return "approved" if case["approved"] else "rejected" if case["rejected"] else "draft"
 
 
@@ -374,6 +390,10 @@ def sync(project: str, token: str) -> None:
 def show(path: Path, project: str, token: str) -> None:
     """Prints a story's cases as they are in Qase, compactly, for reviewing them against changes."""
     frontmatter, _ = split_frontmatter(path.read_text(encoding="utf-8"))
+    names = {}  # (field, option id) -> option name, to print the fields as the story writes them
+    for field in call("GET", "/system_field", token):
+        for opt in field.get("options") or []:
+            names[(field["slug"].lower(), int(opt["id"]))] = opt.get("slug") or opt.get("title")
     for n in case_numbers(frontmatter, project):
         case = call("GET", f"/case/{project}/{n}", token, allow_404=True)
         if not case:
@@ -381,6 +401,11 @@ def show(path: Path, project: str, token: str) -> None:
             continue
         tags = ", ".join(t.get("title", "") for t in case.get("tags") or [])
         print(f"\n{project}-{n} {case['title']}  [{tags}]")
+        print("  " + ", ".join(f"{key}: {names.get((key, case.get(key)), case.get(key))}"
+                               for key in (*FIELDS, "layer")))
+        for key in ("description", "preconditions"):
+            if case.get(key):
+                print(f"  {key}: " + case[key].replace("\n", "\n    "))
         for step in sorted(case.get("steps") or [], key=lambda s: s["position"]):
             print(f"  {step['position']}. {step.get('action') or ''}")
             for key in ("expected_result", "data"):
@@ -412,6 +437,12 @@ def push_story(path: Path, project: str, token: str, ids, no_update: bool) -> No
             if found:
                 existing.setdefault(found["title"], found["id"])
                 alive.append(f"{project}-{case_id}")
+        for c in cases:  # a Key wins over the title, so a case can be renamed
+            n = draft_key(c, project)
+            if n is not None:
+                if f"{project}-{n}" not in alive:
+                    sys.exit(f"error: '{c['title']}': {project}-{n} is not in qase_cases or not in Qase")
+                existing[c["title"]] = n
 
         new = [c for c in cases if c["title"] not in existing]
         old = [c for c in cases if c["title"] in existing]
@@ -425,6 +456,14 @@ def push_story(path: Path, project: str, token: str, ids, no_update: bool) -> No
                      to_qase(c, story_id, suite_id, ids))
         # Keep IDs pushed earlier (their drafts are already gone) and append the new ones.
         keys = list(dict.fromkeys(alive + [f"{project}-{existing[c['title']]}" for c in cases]))
+        frontmatter = set_fm_list(frontmatter, "qase_cases", keys)
+
+    # Not relevant drafts with a Key: the case itself is no longer wanted, delete it in Qase.
+    deleted = [f"{project}-{n}" for n in (draft_key(c, project) for c in rejected) if n is not None]
+    for key in deleted:
+        call("DELETE", f"/case/{project}/{key.split('-')[-1]}", token, allow_404=True)
+    if deleted:
+        keys = [k for k in keys if k not in deleted]
         frontmatter = set_fm_list(frontmatter, "qase_cases", keys)
 
     # Drop the decided drafts; keep undecided and conflicting ones.
@@ -443,6 +482,8 @@ def push_story(path: Path, project: str, token: str, ids, no_update: bool) -> No
     if cases:
         parts.append(f"suite '{suite_path}': created {len(new)}, "
                      f"{'skipped' if no_update else 'updated'} {len(old)}")
+    if deleted:
+        parts.append(f"deleted in Qase {', '.join(deleted)}")
     if rejected:
         parts.append(f"removed {len(rejected)} not relevant")
     parts.append(f"{len(left)} drafts left" if left else "no drafts left, status: analyzed" if keys
@@ -461,7 +502,7 @@ def main() -> None:
     ap.add_argument("--sync", action="store_true",
                     help="update qase_cases of every story: drop cases deleted in Qase, add new ones from its suite")
     ap.add_argument("--show", action="store_true",
-                    help="print the story's cases from Qase (key, title, steps, expected result); read-only")
+                    help="print the story's cases from Qase (key, title, fields, description, steps); read-only")
     ap.add_argument("--project", default=os.environ.get("QASE_PROJECT") or DEFAULT_PROJECT)
     ap.add_argument("--dry-run", action="store_true", help="parse and print the payload, call nothing")
     ap.add_argument("--no-update", action="store_true",
@@ -504,7 +545,7 @@ def main() -> None:
         for path in stories:
             frontmatter, body = split_frontmatter(path.read_text(encoding="utf-8"))
             drafts = parse_cases(body)
-            cases = [c for c in drafts if decision(c) != "rejected"]
+            cases = [c for c in drafts if decision(c) != "rejected" and not is_deletion(c)]
             validate(cases, path.name)
             payload = [{"decision": decision(c), **to_qase(c, fm_value(frontmatter, "id"), None)} for c in cases]
             print(json.dumps({"story": path.name, "suite": fm_value(frontmatter, "qase_suite"),
