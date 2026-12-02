@@ -31,8 +31,7 @@ on GitHub as well.
    decision tables and state transitions. Every case traces back to an AC, every AC has at least
    one case, and every case states where it is best automated: `API`, `UI` (Playwright) or `both`.
 4. **Approval and Qase.** Every draft case has two checkboxes, `Approved` and `Not relevant`,
-   ticked in the editor after review (a draft can be edited by hand first). `scripts/qase_sync.py`
-   pushes the approved drafts to Qase with those edits, writes their keys (`TF-2`, `TF-3`, ...)
+   ticked in the editor after review (a draft can be edited by hand first). Claude Code pushes the approved drafts to Qase with those edits, writes their keys (`TF-2`, `TF-3`, ...)
    into the frontmatter and removes them from the story; not relevant drafts are dropped. When no
    drafts are left, the story is marked `analyzed`. From then on Qase is the source of truth.
 5. **Automation.** The case numbers are used as `@qase.id(...)` in the automated tests
@@ -49,12 +48,11 @@ user-stories/
 .foam/templates/
   user-story.md                ← template for new stories
 scripts/
-  qase_sync.py                 ← pushes test cases to Qase, syncs qase_cases
   code_impact.py               ← finds stories whose product code changed since they were analysed
 CLAUDE.md                      ← rules that always apply (product, formats, conventions)
 .claude/skills/                ← workflows: story review, test design, Qase push and sync
 .vscode/                       ← shared VS Code settings, recommended extensions, tasks
-.env.example                   ← Qase settings template (.env is created on the first push)
+.mcp.json                      ← Qase MCP server used by the push and sync skills
 ```
 
 The product code is not part of this repository. Locally it is cloned into `.product/tutti-frutti`
@@ -67,7 +65,7 @@ The product code is not part of this repository. Locally it is cloned into `.pro
 id: US-3
 status: draft            # draft → ready → analyzed
 qase_suite: User & Auth.Logout
-qase_cases: []           # case keys (TF-2, TF-3, ...), filled in by scripts/qase_sync.py
+qase_cases: []           # case keys (TF-2, TF-3, ...), filled in by /qase-push and /sync-cases
 related: ["[[Registered user login]]"]
 ---
 
@@ -122,13 +120,11 @@ cd tutti-frutti-test-docs
 git clone https://github.com/Valerii-Synenko/tutti-frutti .product/tutti-frutti
 ```
 
-**Qase: the only thing you need is an API token** (Qase → Workspace settings → API tokens).
-On the first push the script asks for it, saves it to `.env` in the repo root (gitignored, never
-committed) and doesn't ask again. If the Qase project `TF` doesn't exist in your workspace yet, the
-script creates it. To use another project, set `QASE_PROJECT` in `.env` (see `.env.example`).
-
-`.env` starts with a dot, so Finder hides it; VS Code shows it in the Explorer. You normally don't
-need to open it, except to replace the token.
+**Qase** is reached through the official [Qase MCP server](https://github.com/qase-tms/qase-mcp-server),
+hosted by Qase and configured in `.mcp.json`. In Claude Code run `/mcp`, pick `qase` and sign in
+with your Qase account; no API token is needed. The server works in the workspace currently
+selected in the Qase UI, and the hosted server is available on paid Qase plans. The cases go to the
+project `TF`, which is created on the first push if it doesn't exist.
 
 ### Working in VS Code
 
@@ -139,7 +135,7 @@ Open the folder (**File → Open Folder...**) and install the extensions VS Code
 |---|---|
 | [Foam](https://marketplace.visualstudio.com/items?itemName=foam.foam-vscode) | `[[wikilinks]]` with autocomplete and go-to (`Cmd + click`), backlinks in the **Connections** panel, **Foam: Show Graph**, new stories from the template |
 | [Markdown All in One](https://marketplace.visualstudio.com/items?itemName=yzhang.markdown-all-in-one) | `Alt + C` toggles the checkbox under the cursor (`Approved` / `Not relevant`), list and table helpers |
-| [Python](https://marketplace.visualstudio.com/items?itemName=ms-python.python) | editing and running `scripts/` |
+| [Python](https://marketplace.visualstudio.com/items?itemName=ms-python.python) | editing and running `scripts/code_impact.py` |
 | [Claude Code](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code) | the AI workflows below |
 
 - **Preview:** `Cmd + Shift + V` (or `Cmd + K V` side by side). The frontmatter is shown as YAML at
@@ -150,76 +146,38 @@ Open the folder (**File → Open Folder...**) and install the extensions VS Code
 - **Product code:** `.product/tutti-frutti` is visible in the Explorer but opens read-only and is
   left out of search and the Foam graph. To search it, toggle **Use Exclude Settings** in the
   search panel.
-- **Scripts:** **Terminal → Run Task...** offers ready tasks: `Qase: dry run (current story)` and
-  `Qase: push current story` (for the story open in the editor), `Qase: push all approved`,
-  `Qase: sync qase_cases` and `Code impact`. On the first push the task asks for the Qase token in
-  its terminal. The commands below work in the integrated terminal as well.
+- **Scripts:** **Terminal → Run Task...** → `Code impact` runs `scripts/code_impact.py`.
 
 ## Pushing test cases to Qase
 
 1. Review the draft cases in the story; edit them if needed. On each one tick `Approved` (push it)
    or `Not relevant` (drop it); leave both empty to keep it as a draft.
-2. Push:
-
-```bash
-# validate a story's drafts and print the payload, nothing is sent (no ticks needed)
-python3 scripts/qase_sync.py "user-stories/User & Auth/User logout.md" --dry-run
-
-# process every story with ticked drafts
-python3 scripts/qase_sync.py --approved
-
-# or one story
-python3 scripts/qase_sync.py "user-stories/User & Auth/User logout.md"
-```
+2. Ask Claude to push (`/qase-push`, or `/qase-push User logout` for one story). It lists what it
+   will create, update and delete, and pushes through the Qase MCP server after you confirm.
 
 After a push the approved cases' keys are appended to `qase_cases` (`TF-2`, `TF-3`, ...) and the
 decided drafts disappear from the story; when none are left, the `## Test cases` section goes too
 and the story becomes `analyzed`. Further edits to those cases are made in Qase.
 
-If you add or delete cases in Qase by hand, bring the stories in line with:
-
-```bash
-python3 scripts/qase_sync.py --sync
-```
+If you add or delete cases in Qase by hand, run `/sync-cases`:
 
 - A case deleted in Qase is removed from the story's `qase_cases`.
 - A case created in the story's suite (e.g. `User & Auth.Logout`) is added to it. Cases in a parent
   suite or in a suite that belongs to no story are left alone.
 
-It reads the case and suite lists once and only changes `qase_cases`; nothing in Qase is
-modified.
+It only reads Qase and only changes `qase_cases` in the stories.
 
 - Suites have two levels, written with a dot in `qase_suite`: the feature area (story folder) and
   the story's sub-suite, e.g. `User & Auth.Logout`.
-- All cases are created in a single bulk request.
-- A story that isn't approved is never pushed (except as `--dry-run`).
-- Cases already in Qase (by the keys in `qase_cases`, or by title in the suite) are updated from
-  the story instead of duplicated. `--no-update` only creates the missing cases.
+- New cases are created in a single bulk call.
+- A draft that isn't ticked is never pushed.
+- Cases already in Qase (by the keys in `qase_cases`, by a draft's `Key`, or by title in the suite)
+  are updated from the story instead of duplicated. A draft with a `Key` ticked `Not relevant`
+  deletes that case in Qase; Claude names such keys before pushing.
 - Field mapping: Severity, Priority, Type, Behavior → the Qase fields of the same name; Level →
   layer (`API` → api, `UI`/`both` → e2e); Preconditions → preconditions; each step → a Qase step
   with its own Data and Expected result; Description → description; story ID, AC and Level
   → tags (`US-3`, `AC-6`, `api`).
-  Option IDs are read from Qase at push time, not hardcoded.
-
-### Why a script and not the Qase MCP server
-
-Qase has an official [MCP server](https://github.com/qase-tms/qase-mcp-server) that would let
-Claude Code create cases directly. I chose not to use it here, on purpose, to keep token usage low:
-
-- **No re-typing.** The cases already exist in the story file. Through MCP the model would have to
-  output every case again as tool arguments. The script reads the file itself, and output tokens
-  are the most expensive ones.
-- **One call instead of many.** MCP usually means one tool call per case, and every call re-sends
-  the whole conversation context to the model. The script sends everything in one bulk request,
-  and the model runs a single command.
-- **Small responses.** The model only sees a one-line summary
-  (`created 12, already existed 0; qase_cases = [...]`), not full JSON objects from the API.
-
-Rough estimate for one story with 12 cases: about 10–20k tokens through MCP, a few hundred with the
-script. The script costs a few thousand tokens once, to write it.
-
-It also has side benefits: the sync gives the same result every time, `--dry-run` shows the
-payload before anything is sent, and it works without an AI assistant at all.
 
 ## AI-assisted
 

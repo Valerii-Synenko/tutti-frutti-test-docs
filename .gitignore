@@ -1,8 +1,10 @@
-# Secrets: Qase credentials (template: .env.example)
+# Secrets (Qase is reached through the MCP server, but keep old local tokens out of git)
 .env
 
 # Read-only clone of the product repo, it has its own GitHub repository
 .product/
+.idea
+.vscode
 
 # Personal Claude Code settings (shared ones live in .claude/settings.json and CLAUDE.md)
 .claude/settings.local.json

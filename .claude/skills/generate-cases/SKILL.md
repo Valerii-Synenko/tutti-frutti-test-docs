@@ -52,7 +52,7 @@ The story text itself stays unchanged.
 ## 4. Write
 
 Put the cases in a `## Test cases` section before `## Decisions` (or `## Open questions` if there is none), in exactly this format
-(`scripts/qase_sync.py` parses it):
+(the `qase-push` skill maps it to Qase fields):
 
 ```markdown
 ### TC: <Short imperative title>
@@ -153,7 +153,8 @@ Rules:
 - Record the code baseline for the `code-impact` skill: `code_commit` = the product commit you
   checked (`git -C .product/tutti-frutti rev-parse --short HEAD`), `code_paths` = the files the
   story depends on (endpoints, schemas, config, pages, hooks, components), as a block list.
-- Validate: `python3 scripts/qase_sync.py "<story path>" --dry-run` must parse every case.
+- Validate: every case has all the fields above, at least one step has Expected, and titles are
+  unique within the story.
 - Reply with: number of cases and the API/UI split, a coverage table per AC, cases that are
   expected to fail today or document current behaviour, and new open questions. End with: review
   the drafts, edit them if needed, tick `Approved` or `Not relevant` on each, then ask to push

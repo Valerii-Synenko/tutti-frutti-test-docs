@@ -70,11 +70,10 @@ user-stories/
 .foam/templates/
   user-story.md            ← story template (also used by Foam: Create New Note From Template)
 scripts/
-  qase_sync.py             ← pushes test cases to Qase, syncs qase_cases
   code_impact.py           ← finds stories whose product code changed since code_commit
 .claude/skills/            ← workflows: new-story, review-story, generate-cases, qase-push,
                              sync-cases, code-impact
-.env                       ← Qase credentials (gitignored; template: .env.example)
+.mcp.json                  ← Qase MCP server (hosted, sign-in via /mcp)
 .vscode/                   ← shared VS Code settings, recommended extensions, tasks for the scripts
 CLAUDE.md
 ```
@@ -94,7 +93,7 @@ New stories are created from `.foam/templates/user-story.md`.
 id: US-1
 status: draft            # draft → ready → analyzed
 qase_suite: User & Auth.Login
-qase_cases: []           # Qase case keys (TF-2, TF-3, ...), filled in by the sync script
+qase_cases: []           # Qase case keys (TF-2, TF-3, ...), filled in by qase-push / sync-cases
 code_commit: 4e3851b     # product commit the story was analysed against
 code_paths: []           # product files the story depends on (for code-impact)
 related: ["[[Registered user login]]"]
@@ -121,7 +120,7 @@ related: ["[[Registered user login]]"]
   lines, or the YAML ends up with two values.
 - If an older story has no frontmatter, add it when you work on that story, without changing the
   story text.
-- Change `status` only when told to. `analyzed` is set by the sync script once no draft cases are
+- Change `status` only when told to. `analyzed` is set by `qase-push` once no draft cases are
   left in the story.
 
 ## Working with stories
@@ -156,10 +155,11 @@ related: ["[[Registered user login]]"]
 - The checkboxes belong to the user: never tick them. When you rewrite a draft, untick
   `Approved` so it gets reviewed again.
 - Automated tests reference cases by the key's number: `TF-11` → `@qase.id(11)`.
-- Change Qase only through `scripts/qase_sync.py` and only when the user asks (ticking `Approved`
-  doesn't push by itself). Never use hand-written API calls or the Qase MCP server.
-- `.env` holds the user's Qase token (gitignored): never read, print or edit it, and never write
-  the token anywhere else.
+- Qase is reached only through the `qase` MCP server (`.mcp.json`, hosted, project `TF`); never
+  hand-written API calls. Reading is fine whenever a skill needs it; change Qase only through the
+  `qase-push` skill and only when the user asks (ticking `Approved` doesn't push by itself).
+- If the `qase` tools are missing or not signed in, ask the user to run `/mcp` and sign in to
+  `qase` with their Qase account. Never ask for or write down an API token.
 
 ## Language
 

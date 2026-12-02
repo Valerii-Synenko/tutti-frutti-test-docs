@@ -25,11 +25,54 @@ import subprocess
 import sys
 from pathlib import Path
 
-from qase_sync import fm_list, fm_value, set_fm, split_frontmatter, story_files
-
-PRODUCT = Path(__file__).resolve().parent.parent / ".product" / "tutti-frutti"
+ROOT = Path(__file__).resolve().parent.parent
+PRODUCT = ROOT / ".product" / "tutti-frutti"
+STORIES_DIR = ROOT / "user-stories"
 # `services/users-service/app/main.py:104`, `ui/src/hooks/useAuth.tsx` (inside backticks or parentheses)
 REF = re.compile(r"\b((?:services|ui|proto|docs|scripts)/[\w.\-/]+\.\w+)(?::(\d+))?")
+
+
+# --- story frontmatter -----------------------------------------------------
+
+def split_frontmatter(text: str) -> tuple[str, str]:
+    m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    if not m:
+        sys.exit("error: story has no frontmatter")
+    return m.group(1), text[m.end():]
+
+
+def fm_value(frontmatter: str, key: str) -> str:
+    m = re.search(rf"^{key}:[ \t]*(.*)$", frontmatter, re.M)
+    return re.sub(r"\s+#.*$", "", m.group(1)).strip().strip("\"'") if m else ""
+
+
+# A key's whole entry: its line plus any indented continuation lines (a block list).
+def _fm_entry(key: str) -> str:
+    return rf"^{key}:[^\n]*(?:\n[ \t]+[^\n]*)*"
+
+
+def set_fm(frontmatter: str, key: str, value: str) -> str:
+    """Sets a key to `value` (already formatted YAML, may span lines), replacing the whole entry."""
+    if re.search(rf"^{key}:", frontmatter, re.M):
+        return re.sub(_fm_entry(key), lambda _: f"{key}:{value if value.startswith(chr(10)) else ' ' + value}",
+                      frontmatter, count=1, flags=re.M)
+    return f"{frontmatter}\n{key}: {value}"
+
+
+def fm_list(frontmatter: str, key: str) -> list[str]:
+    """Reads a list in either YAML style: flow `[a, b]` or block (`- a` lines, as the stories use)."""
+    m = re.search(_fm_entry(key), frontmatter, re.M)
+    if not m:
+        return []
+    first, *rest = m.group(0).split("\n")
+    items = re.findall(r"[^\[\],\s][^\[\],]*", first.split(":", 1)[1])
+    items += [re.sub(r"^\s*-\s*", "", line) for line in rest if line.strip().startswith("-")]
+    return [i.strip().strip("\"'") for i in items if i.strip()]
+
+
+def story_files() -> list[Path]:
+    return [p for p in sorted(STORIES_DIR.rglob("*.md"))
+            if p.read_text(encoding="utf-8").startswith("---\n")]
 
 
 def git(*args: str, check: bool = True) -> str:

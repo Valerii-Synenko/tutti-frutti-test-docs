@@ -8,25 +8,29 @@ description: Sync the qase_cases lists in the user stories with Qase - remove ke
 After a push, Qase is the source of truth for the cases; the stories only keep their keys in
 `qase_cases`. This skill brings those lists back in line when cases change in Qase by hand.
 
-## Run
+## Read Qase (no writes)
 
-```bash
-python3 scripts/qase_sync.py --sync </dev/null
-```
+Through the `qase` MCP server, project `TF`:
+- the suites tree: `qase_project_context` (`code: TF`; if `coverage` says suites are truncated,
+  pass `full: true`);
+- all cases with only `id` and `suite_id`: `qase_list` (`entity: case`, `fields: ["id",
+  "suite_id"]`, `limit: 100`), paging with `offset` = `next_offset` until it is null.
 
-What it does, for every story in `user-stories/`:
-- **Deleted in Qase** → the key is removed from the story's `qase_cases`.
-- **Created by hand in the story's suite** (the suite named in `qase_suite`, e.g.
-  `User & Auth.Logout`) → the key is appended to `qase_cases`.
+## Update the stories
+
+For every story in `user-stories/` with frontmatter:
+- **Deleted in Qase** → remove the key from `qase_cases`.
+- **Created by hand in the story's suite** (the suite named in `qase_suite`, found by walking the
+  tree: `User & Auth.Logout` = root `User & Auth`, child `Logout`) → append its key, in id order.
 - Cases in a parent suite (`User & Auth`) or in a suite no story points to are ignored: there's no
   way to tell which story they belong to. Mention them if the user expects them to be picked up.
 
-It makes two read requests (all cases, all suites) and changes nothing in Qase. In the stories it
-rewrites only `qase_cases`, as a block list (`- TF-2` lines), the style the stories use.
+Rewrite only `qase_cases`, as a block list (`  - TF-2` lines), replacing the whole entry; an
+empty list is `[]`. Touch nothing else in the story.
 
 ## Report
 
-Relay the script's lines as is, e.g.
+One line per changed story, e.g.
 `User logout.md: removed TF-5, TF-9 (deleted in Qase); added TF-30 (new in the suite); 20 in total`,
 or "in sync" when nothing changed. Then:
 - If a story lost all its cases, say so: its ACs are no longer covered in Qase.
@@ -34,5 +38,4 @@ or "in sync" when nothing changed. Then:
   cover.
 - Don't commit; the user asks for that separately.
 
-If the token is missing or rejected, handle it as in the `qase-push` skill (the user runs the
-command once in a terminal; never touch `.env`).
+If the Qase tools are missing or not signed in, handle it as in the `qase-push` skill.

@@ -31,11 +31,9 @@ For every changed file, read only the relevant part of the diff:
 git -C .product/tutti-frutti diff <code_commit>..HEAD -- <file>
 ```
 
-and the story's cases in Qase, if it has any:
-
-```bash
-python3 scripts/qase_sync.py "<story path>" --show </dev/null
-```
+and the story's cases in Qase, if it has any: `qase_get` (`entity: case`, `code: TF`, `id` = the
+number from each `qase_cases` key) through the `qase` MCP server. Read only; a key that is gone
+from Qase means `sync-cases` is due.
 
 Then sort the findings:
 - **Resolved open questions:** the code now does what the story asked (e.g. password complexity
@@ -55,7 +53,7 @@ Then sort the findings:
 - Everything else is a proposal in the reply: AC wording (the author decides, see `review-story`),
   open questions to close, cases to update in Qase (the user edits them there, or asks you to;
   then run `sync-cases`), new cases (draft them with `generate-cases`).
-- Never change Qase, the story text or `status` on your own in this skill.
+- Never change Qase, the story text or `status` on your own in this skill; Qase is read-only here.
 
 ## 4. Mark as checked
 
