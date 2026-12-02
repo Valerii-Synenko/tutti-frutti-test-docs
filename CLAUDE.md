@@ -74,7 +74,7 @@ scripts/
   code_impact.py           ← finds stories whose product code changed since code_commit
 .claude/skills/            ← workflows: new-story, review-story, generate-cases, qase-push,
                              sync-cases, code-impact
-.mcp.json                  ← Qase MCP server (hosted, sign-in via /mcp)
+.mcp.json                  ← Qase MCP server (run locally via npx, token from .env)
 CLAUDE.md
 ```
 
@@ -155,11 +155,14 @@ related: ["[[Registered user login]]"]
 - The checkboxes belong to the user: never tick them. When you rewrite a draft, untick
   `Approved` so it gets reviewed again.
 - Automated tests reference cases by the key's number: `TF-11` → `@qase.id(11)`.
-- Qase is reached only through the `qase` MCP server (`.mcp.json`, hosted, project `TF`); never
-  hand-written API calls. Reading is fine whenever a skill needs it; change Qase only through the
-  `qase-push` skill and only when the user asks (ticking `Approved` doesn't push by itself).
-- If the `qase` tools are missing or not signed in, ask the user to run `/mcp` and sign in to
-  `qase` with their Qase account. Never ask for or write down an API token.
+- Qase is reached only through the `qase` MCP server (`.mcp.json`, run locally with `npx`,
+  project `TF`); never hand-written API calls. Reading is fine whenever a skill needs it; change
+  Qase only through the `qase-push` skill and only when the user asks (ticking `Approved` doesn't
+  push by itself).
+- The server reads the API token `QASE_API_TOKEN` from the gitignored `.env` (or the environment).
+  If the `qase` tools are missing or fail with an auth error, ask the user to set it there (see
+  README) and restart Claude Code, then check `/mcp`. Never ask for, read or write down the token
+  itself, and never put it in a tracked file.
 
 ## Language
 

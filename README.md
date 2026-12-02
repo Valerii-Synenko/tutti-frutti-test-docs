@@ -120,10 +120,20 @@ git clone https://github.com/Valerii-Synenko/tutti-frutti .product/tutti-frutti
 ```
 
 **Qase** is reached through the official [Qase MCP server](https://github.com/qase-tms/qase-mcp-server),
-hosted by Qase and configured in `.mcp.json`. In Claude Code run `/mcp`, pick `qase` and sign in
-with your Qase account; no API token is needed. The server works in the workspace currently
-selected in the Qase UI, and the hosted server is available on paid Qase plans. The cases go to the
-project `TF`, which is created on the first push if it doesn't exist.
+run locally: `.mcp.json` starts it with `npx` (Node.js 20+), so it works on every Qase plan,
+including Free. The server takes your personal API token from `QASE_API_TOKEN`; the token never goes into the repo.
+
+1. Create a token in Qase: **avatar → API tokens** (https://app.qase.io/user/api/token).
+2. Put it into the gitignored `.env` in the repo root (the server loads this file on start):
+   ```bash
+   QASE_API_TOKEN=<your token>
+   ```
+   Without `.env`, the server uses `QASE_API_TOKEN` from the environment Claude Code runs in.
+3. Restart Claude Code and run `/mcp`: `qase` should show as connected.
+
+The server works in the workspace the token belongs to. The cases go to the project `TF`, which
+is created on the first push if it doesn't exist. To update the server, change the pinned version
+in `.mcp.json`.
 
 ### Working in VS Code
 

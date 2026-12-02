@@ -89,7 +89,7 @@ Case keys map to automation as `TF-11` → `@qase.id(11)`.
 
 ## If the Qase server isn't available
 
-- No `qase` tools, or an auth error: ask the user to run `/mcp`, pick `qase` and sign in with
-  their Qase account (the hosted server needs a paid Qase plan). The server works in the
-  workspace selected in the Qase UI.
+- No `qase` tools, or an auth error: ask the user to set `QASE_API_TOKEN` in the gitignored `.env`
+  (see README), restart Claude Code and check `/mcp`. Never ask for or write down the token. The
+  server works in the workspace the token belongs to.
 - Any other error: show it and stop; don't retry through other tools or hand-written API calls.

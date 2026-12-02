@@ -1,8 +1,12 @@
 {
   "mcpServers": {
     "qase": {
-      "type": "http",
-      "url": "https://mcp.qase.io/mcp"
+      "type": "stdio",
+      "command": "sh",
+      "args": [
+        "-c",
+        "if [ -f .env ]; then set -a; . ./.env; set +a; fi; exec npx -y @qase/mcp-server@3.5.2"
+      ]
     }
   }
 }
