@@ -51,7 +51,6 @@ scripts/
   code_impact.py               ← finds stories whose product code changed since they were analysed
 CLAUDE.md                      ← rules that always apply (product, formats, conventions)
 .claude/skills/                ← workflows: story review, test design, Qase push and sync
-.vscode/                       ← shared VS Code settings, recommended extensions, tasks
 .mcp.json                      ← Qase MCP server used by the push and sync skills
 ```
 
@@ -128,8 +127,8 @@ project `TF`, which is created on the first push if it doesn't exist.
 
 ### Working in VS Code
 
-Open the folder (**File → Open Folder...**) and install the extensions VS Code suggests
-(`.vscode/extensions.json`):
+Open the folder (**File → Open Folder...**) and install these extensions. VS Code settings
+(`.vscode/`) are personal and not part of the repo:
 
 | Extension | What it gives |
 |---|---|
@@ -143,10 +142,19 @@ Open the folder (**File → Open Folder...**) and install the extensions VS Code
 - **New story by hand:** Command Palette → **Foam: Create New Note From Template** →
   `user-story`, in the feature area folder. Or ask Claude (`/new-story`), which also picks the
   next free id.
-- **Product code:** `.product/tutti-frutti` is visible in the Explorer but opens read-only and is
-  left out of search and the Foam graph. To search it, toggle **Use Exclude Settings** in the
-  search panel.
-- **Scripts:** **Terminal → Run Task...** → `Code impact` runs `scripts/code_impact.py`.
+- **Product code:** `.product/tutti-frutti` is a read-only mirror. To open it read-only and keep
+  it out of search and the Foam graph, add to your `.vscode/settings.json`:
+
+  ```jsonc
+  {
+    "foam.files.ignore": ["**/.vscode/**/*", "**/.product/**/*", "**/.claude/**/*"],
+    "foam.edit.linkReferenceDefinitions": "off",   // keep story files plain
+    "files.readonlyInclude": { ".product/**": true },
+    "search.exclude": { ".product": true },
+    "markdown.extension.orderedList.autoRenumber": false   // don't renumber test case steps
+  }
+  ```
+- **Scripts:** run `python3 scripts/code_impact.py` in the integrated terminal.
 
 ## Pushing test cases to Qase
 

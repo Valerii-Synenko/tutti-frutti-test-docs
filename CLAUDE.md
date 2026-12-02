@@ -7,7 +7,8 @@ read it whenever you need to check behaviour against the requirements.
 
 - A SessionStart hook runs `git pull` there on every start and reports the current commit.
 - The clone is a read-only mirror: never edit, commit or check out branches in `.product/`.
-- `.product/` is excluded from Foam and search and opened read-only in VS Code (`.vscode/settings.json`).
+- `.product/` is gitignored; README suggests VS Code settings that keep it read-only and out of Foam
+  and search.
 
 Product README (loaded into context on every start):
 @.product/tutti-frutti/README.md
@@ -74,7 +75,6 @@ scripts/
 .claude/skills/            ← workflows: new-story, review-story, generate-cases, qase-push,
                              sync-cases, code-impact
 .mcp.json                  ← Qase MCP server (hosted, sign-in via /mcp)
-.vscode/                   ← shared VS Code settings, recommended extensions, tasks for the scripts
 CLAUDE.md
 ```
 
@@ -82,7 +82,7 @@ CLAUDE.md
 - Link stories with wikilinks such as `[[Registered user login]]`, not markdown links, so Foam
   tracks backlinks and the graph.
 - Don't rename or move files unless asked; it breaks wikilinks.
-- Change `.vscode/` only when asked: it is shared by everyone who opens the repo.
+- `.vscode/` is personal and gitignored: don't create or change it unless asked.
 
 ## User story format
 
